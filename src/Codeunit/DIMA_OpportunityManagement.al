@@ -75,6 +75,11 @@ codeunit 80113 "DIMA Opportunity Management"
             // cancela FinishWizard(), hace rollback y permite que
             // el usuario vuelva a intentar el proceso.
             // ========================================================
+            // CAMBIO API: sin pantalla no se puede preguntar, continua sin Confirm.
+            // if not GuiAllowed() then
+            if not IsInteractiveSession() then
+                exit;
+
             if not Confirm(
                 'La suma del cronograma de suministro (%1) difiere del valor actual calculado (%2). ¿Desea continuar?',
                 false,
@@ -119,12 +124,28 @@ codeunit 80113 "DIMA Opportunity Management"
 
         // Crear pedido de venta.
         SalesOrderNo := CreateSalesOrder(OpportunityEntry."Opportunity No.");
-        if (SalesOrderNo <> '') and
-           Confirm('Se creo el pedido de venta %1. Desea abrirlo?', true, SalesOrderNo) then
-            OpenSalesOrder(SalesOrderNo);
+        // if (SalesOrderNo <> '') and
+        //    Confirm('Se creo el pedido de venta %1. Desea abrirlo?', true, SalesOrderNo) then
+        //     OpenSalesOrder(SalesOrderNo);
+        // CAMBIO API: IsInteractiveSession() evita el Confirm cuando no hay pantalla.
+        // if (SalesOrderNo <> '') and GuiAllowed() and
+        // CAMBIO API: AL evalua todas las condiciones del and, por eso el Confirm va en un if aparte.
+        if (SalesOrderNo <> '') and IsInteractiveSession() then
+            if Confirm('Se creo el pedido de venta %1. Desea abrirlo?', true, SalesOrderNo) then
+                OpenSalesOrder(SalesOrderNo);
 
         // Actualmente no abrimos automáticamente el pedido.
         // Puedes agregar esa lógica posteriormente si la necesitas.
+    end;
+
+    // CAMBIO API: falso cuando la llamada viene de una API o de segundo plano.
+    local procedure IsInteractiveSession(): Boolean
+    begin
+        exit(not (Session.CurrentClientType() in [
+            ClientType::Api,
+            ClientType::ODataV4,
+            ClientType::SOAP,
+            ClientType::Background]));
     end;
 
     local procedure OpenSalesOrder(SalesOrderNo: Code[20])
